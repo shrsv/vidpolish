@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"strings"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -30,11 +31,17 @@ func (a *App) startup(ctx context.Context) {
 // PickVideoFile opens a native "Open File" dialog for a video file and
 // returns the chosen absolute path, or "" if the user cancelled.
 func (a *App) PickVideoFile() (string, error) {
-	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Select a video",
 		Filters: []runtime.FileFilter{
 			{DisplayName: "Video files", Pattern: "*.mp4;*.mov;*.mkv;*.webm;*.avi;*.m4v"},
 			{DisplayName: "All files", Pattern: "*.*"},
 		},
 	})
+	// Wails on Windows reports a cancelled dialog as a "shellItem is nil"
+	// error instead of an empty path; that's a cancel, not a failure.
+	if err != nil && strings.Contains(err.Error(), "shellItem is nil") {
+		return "", nil
+	}
+	return path, err
 }

@@ -767,6 +767,13 @@ function EditParamsForm({ cell, onChanged }) {
   const [lockAspect, setLockAspect] = useState(p.lockAspect !== false);
   const [denoise, setDenoise] = useState(!p.skipDenoise);
   const [cutSilence, setCutSilence] = useState(!p.skipSilence);
+  // Each stage has its own on/off switch. "Off" for speed/resize/bitrate
+  // just means saving the neutral value (1x / 0 / 0); the last non-neutral
+  // value is remembered locally so flipping a switch back on restores it.
+  const [speedOn, setSpeedOn] = useState(Number(p.speed || 1) !== 1);
+  const [resizeOn, setResizeOn] = useState(!!(p.width || p.height));
+  const [bitrateOn, setBitrateOn] = useState(!!p.bitrateKbps);
+  const [lastSpeed, setLastSpeed] = useState(Number(p.speed) > 0 && Number(p.speed) !== 1 ? Number(p.speed) : 1.5);
   const [info, setInfo] = useState(null);
   const [showMarginHelp, setShowMarginHelp] = useState(false);
   const disabled = cell.status !== 'idle';
@@ -786,10 +793,10 @@ function EditParamsForm({ cell, onChanged }) {
       .updateCell(cell.id, {
         params: {
           margin,
-          speed: Number(speed),
-          width: Number(width) || 0,
-          height: Number(height) || 0,
-          bitrateKbps: Number(bitrate) || 0,
+          speed: speedOn ? Number(speed) || 1 : 1,
+          width: resizeOn ? Number(width) || 0 : 0,
+          height: resizeOn ? Number(height) || 0 : 0,
+          bitrateKbps: bitrateOn ? Number(bitrate) || 0 : 0,
           lockAspect,
           skipDenoise: !denoise,
           skipSilence: !cutSilence,
@@ -802,6 +809,28 @@ function EditParamsForm({ cell, onChanged }) {
     const next = !denoise;
     setDenoise(next);
     save({ skipDenoise: !next });
+  };
+
+  const toggleSpeed = () => {
+    const next = !speedOn;
+    setSpeedOn(next);
+    if (next) {
+      setSpeed(lastSpeed);
+      save({ speed: lastSpeed });
+    } else {
+      if (Number(speed) > 0 && Number(speed) !== 1) setLastSpeed(Number(speed));
+      save({ speed: 1 });
+    }
+  };
+  const toggleResize = () => {
+    const next = !resizeOn;
+    setResizeOn(next);
+    if (!next) save({ width: 0, height: 0 });
+  };
+  const toggleBitrate = () => {
+    const next = !bitrateOn;
+    setBitrateOn(next);
+    if (!next) save({ bitrateKbps: 0 });
   };
 
   const toggleCutSilence = () => {
@@ -848,35 +877,26 @@ function EditParamsForm({ cell, onChanged }) {
 
   const estimatedBytes = estimateOutputBytes({
     baseInfo,
-    width: Number(width) || 0,
-    height: Number(height) || 0,
-    bitrateKbps: Number(bitrate) || 0,
+    width: resizeOn ? Number(width) || 0 : 0,
+    height: resizeOn ? Number(height) || 0 : 0,
+    bitrateKbps: bitrateOn ? Number(bitrate) || 0 : 0,
   });
 
   return (
     <div class="space-y-4">
       <div class="form-section">
-        <h4 class="form-section-title"><Scissors size={12} /> Trim &amp; speed</h4>
-        <label class="flex items-start justify-between gap-3 mb-3">
-          <span>
-            <span class="block text-sm text-slate-200">Cut silence</span>
-            <span class="block text-xs text-slate-500 mt-0.5">
-              Remove silent stretches. Turn off to keep the full video, e.g. to only change speed.
-            </span>
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={cutSilence}
-            disabled={disabled}
-            onClick={toggleCutSilence}
-            class="switch mt-0.5"
-          >
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h4 class="form-section-title"><Scissors size={12} /> Cut silence</h4>
+            <p class="text-xs text-slate-500 mt-1">Remove silent stretches. Off = keep every second of footage.</p>
+          </div>
+          <button type="button" role="switch" aria-checked={cutSilence} disabled={disabled} onClick={toggleCutSilence} class="switch shrink-0">
             <span class="switch-thumb" />
           </button>
-        </label>
-        <div class="flex gap-4">
-          <div class="flex-1">
+        </div>
+        {cutSilence && (
+          <div>
+
             <label class="label flex items-center gap-1">
               Margin
               <button
@@ -888,7 +908,7 @@ function EditParamsForm({ cell, onChanged }) {
                 <CircleQuestionMark size={12} />
               </button>
             </label>
-            <input class="input" value={margin} disabled={disabled || !cutSilence} onInput={(e) => setMargin(e.currentTarget.value)} onBlur={() => save()} />
+            <input class="input" value={margin} disabled={disabled} onInput={(e) => setMargin(e.currentTarget.value)} onBlur={() => save()} />
             {showMarginHelp && (
               <p class="text-[11px] text-slate-500 mt-1 leading-snug">
                 How much extra time to keep on either side of detected speech before cutting, so words
@@ -898,7 +918,21 @@ function EditParamsForm({ cell, onChanged }) {
               </p>
             )}
           </div>
-          <div class="flex-1">
+        )}
+      </div>
+
+      <div class="form-section">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h4 class="form-section-title"><Gauge size={12} /> Change speed</h4>
+            <p class="text-xs text-slate-500 mt-1">Play the video faster or slower. Works with or without silence cutting.</p>
+          </div>
+          <button type="button" role="switch" aria-checked={speedOn} disabled={disabled} onClick={toggleSpeed} class="switch shrink-0">
+            <span class="switch-thumb" />
+          </button>
+        </div>
+        {speedOn && (
+          <div>
             <label class="label">Speed</label>
             <input
               class="input"
@@ -932,33 +966,33 @@ function EditParamsForm({ cell, onChanged }) {
               ))}
             </div>
           </div>
+        )}
+      </div>
+
+      <div class="form-section">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h4 class="form-section-title"><Wind size={12} /> Denoise</h4>
+            <p class="text-xs text-slate-500 mt-1">Clean background noise/hiss with DeepFilterNet. Slowest stage.</p>
+          </div>
+          <button type="button" role="switch" aria-checked={denoise} disabled={disabled} onClick={toggleDenoise} class="switch shrink-0">
+            <span class="switch-thumb" />
+          </button>
         </div>
       </div>
 
       <div class="form-section">
-        <h4 class="form-section-title"><Wind size={12} /> Audio</h4>
-        <label class="flex items-start justify-between gap-3">
-          <span>
-            <span class="block text-sm text-slate-200">Denoise with DeepFilterNet</span>
-            <span class="block text-xs text-slate-500 mt-0.5">
-              Cleans background noise/hiss before cutting silence. Turn off for already-clean audio to skip the slowest stage.
-            </span>
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={denoise}
-            disabled={disabled}
-            onClick={toggleDenoise}
-            class="switch mt-0.5"
-          >
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h4 class="form-section-title"><Maximize2 size={12} /> Resize</h4>
+            <p class="text-xs text-slate-500 mt-1">Change the output resolution. Off = original size.</p>
+          </div>
+          <button type="button" role="switch" aria-checked={resizeOn} disabled={disabled} onClick={toggleResize} class="switch shrink-0">
             <span class="switch-thumb" />
           </button>
-        </label>
-      </div>
-
-      <div class="form-section">
-        <h4 class="form-section-title"><Maximize2 size={12} /> Resize</h4>
+        </div>
+        {resizeOn && (
+          <div class="space-y-2.5">
         <div class="flex items-center gap-2">
           <input
             class="input flex-1"
@@ -1024,20 +1058,32 @@ function EditParamsForm({ cell, onChanged }) {
             title="Custom scale % of original — press Enter to apply"
           />
         </div>
+          </div>
+        )}
       </div>
 
       <div class="form-section">
-        <h4 class="form-section-title"><Gauge size={12} /> Bitrate</h4>
-        <input
-          class="input"
-          type="number"
-          min="1"
-          placeholder={sourceInfo?.bitrateKbps ? `${sourceInfo.bitrateKbps} kbps (original)` : 'kbps, blank = original'}
-          value={bitrate}
-          disabled={disabled}
-          onInput={(e) => setBitrate(e.currentTarget.value)}
-          onBlur={() => save()}
-        />
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h4 class="form-section-title"><Gauge size={12} /> Bitrate</h4>
+            <p class="text-xs text-slate-500 mt-1">Re-encode at a target video bitrate. Off = original quality.</p>
+          </div>
+          <button type="button" role="switch" aria-checked={bitrateOn} disabled={disabled} onClick={toggleBitrate} class="switch shrink-0">
+            <span class="switch-thumb" />
+          </button>
+        </div>
+        {bitrateOn && (
+          <input
+            class="input"
+            type="number"
+            min="1"
+            placeholder={sourceInfo?.bitrateKbps ? `${sourceInfo.bitrateKbps} kbps (original)` : 'kbps'}
+            value={bitrate}
+            disabled={disabled}
+            onInput={(e) => setBitrate(e.currentTarget.value)}
+            onBlur={() => save()}
+          />
+        )}
       </div>
 
       {!disabled && estimatedBytes != null && (
