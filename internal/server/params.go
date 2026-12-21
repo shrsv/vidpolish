@@ -25,6 +25,12 @@ type EditParams struct {
 	// if set, then applies to the whole video). Negative for the same
 	// back-compat reason as SkipDenoise.
 	SkipSilence bool `json:"skipSilence"`
+
+	// Passthrough makes the cell a 1:1 "no edit" copy of its source: every
+	// other field is ignored and the source file is carried forward
+	// untouched (no re-encode), so the cell can feed an upload cell
+	// directly - i.e. vidpolish used purely as an uploader.
+	Passthrough bool `json:"passthrough"`
 }
 
 // ProfileParams is the params_json shape stored in a profiles row — a

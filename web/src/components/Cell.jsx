@@ -774,6 +774,9 @@ function EditParamsForm({ cell, onChanged }) {
   const [resizeOn, setResizeOn] = useState(!!(p.width || p.height));
   const [bitrateOn, setBitrateOn] = useState(!!p.bitrateKbps);
   const [lastSpeed, setLastSpeed] = useState(Number(p.speed) > 0 && Number(p.speed) !== 1 ? Number(p.speed) : 1.5);
+  // "No edit": a 1:1 copy of the source, so the cell can feed an upload
+  // cell directly (vidpolish as a plain uploader). Hides every stage.
+  const [passthrough, setPassthrough] = useState(!!p.passthrough);
   const [info, setInfo] = useState(null);
   const [showMarginHelp, setShowMarginHelp] = useState(false);
   const disabled = cell.status !== 'idle';
@@ -800,10 +803,17 @@ function EditParamsForm({ cell, onChanged }) {
           lockAspect,
           skipDenoise: !denoise,
           skipSilence: !cutSilence,
+          passthrough,
           ...overrides,
         },
       })
       .then(onChanged);
+
+  const togglePassthrough = () => {
+    const next = !passthrough;
+    setPassthrough(next);
+    save({ passthrough: next });
+  };
 
   const toggleDenoise = () => {
     const next = !denoise;
@@ -884,6 +894,20 @@ function EditParamsForm({ cell, onChanged }) {
 
   return (
     <div class="space-y-4">
+      <div class="form-section">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h4 class="form-section-title"><Copy size={12} /> No edit (1:1 copy)</h4>
+            <p class="text-xs text-slate-500 mt-1">Keep the original video untouched, no re-encode. Add an Upload cell after this to publish it as-is.</p>
+          </div>
+          <button type="button" role="switch" aria-checked={passthrough} disabled={disabled} onClick={togglePassthrough} class="switch shrink-0">
+            <span class="switch-thumb" />
+          </button>
+        </div>
+      </div>
+
+      {!passthrough && (
+        <>
       <div class="form-section">
         <div class="flex items-start justify-between gap-3">
           <div>
@@ -1086,7 +1110,10 @@ function EditParamsForm({ cell, onChanged }) {
         )}
       </div>
 
-      {!disabled && estimatedBytes != null && (
+        </>
+      )}
+
+      {!disabled && !passthrough && estimatedBytes != null && (
         <p class="text-xs text-slate-500 border-t border-slate-800/80 pt-3" title="Approximate — based on the current margin/speed/resize/bitrate settings and this source's typical bitrate; actual size depends on scene complexity and how much silence auto-editor cuts.">
           Estimated output: ~{formatSize(estimatedBytes)} (approx)
         </p>

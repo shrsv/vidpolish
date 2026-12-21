@@ -135,7 +135,7 @@ func (s *Server) addProjectTools(srv *mcp.Server) {
 		Name: "vidpolish_create_cell",
 		Description: "Add a cell to a project: an 'edit' cell (parent must be the source cell), an " +
 			"'upload' cell (parent must be an edit cell), or a 'text' note cell (parent must be the " +
-			"source cell). params is kind-specific: edit takes {margin, speed, width, height, " +
+			"source cell). params is kind-specific: edit takes {passthrough (1:1 no-edit copy, ignores the rest), margin, speed, width, height, " +
 			"bitrateKbps}; upload takes {title, description, tags, privacy, language, thumbnailMode, " +
 			"thumbnailPath}; text takes {markdown}.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {
@@ -440,18 +440,23 @@ func (s *Server) runEditCell(cell *store.Cell, log func(string)) error {
 	}
 	outDir := filepath.Join(dir, "cells", cell.ID)
 
-	out, err := pipeline.Process(pipeline.Options{
-		Input:       *source.OutputPath,
-		OutputDir:   outDir,
-		Margin:      params.Margin,
-		Speed:       params.Speed,
-		Width:       params.Width,
-		Height:      params.Height,
-		BitrateKbps: params.BitrateKbps,
-		Denoise:     !params.SkipDenoise,
-		SkipSilence: params.SkipSilence,
-		Log:         log,
-	})
+	var out string
+	if params.Passthrough {
+		out, err = pipeline.Passthrough(*source.OutputPath, outDir)
+	} else {
+		out, err = pipeline.Process(pipeline.Options{
+			Input:       *source.OutputPath,
+			OutputDir:   outDir,
+			Margin:      params.Margin,
+			Speed:       params.Speed,
+			Width:       params.Width,
+			Height:      params.Height,
+			BitrateKbps: params.BitrateKbps,
+			Denoise:     !params.SkipDenoise,
+			SkipSilence: params.SkipSilence,
+			Log:         log,
+		})
+	}
 	if err != nil {
 		return err
 	}

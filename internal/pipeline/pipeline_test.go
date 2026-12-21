@@ -1,6 +1,8 @@
 package pipeline
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -90,5 +92,28 @@ func TestScanCarriageReturnLinesSplitsOnCR(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("got[%d] = %q, want %q", i, got[i], want[i])
 		}
+	}
+}
+
+func TestPassthroughCopiesBytesVerbatim(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "clip.mov")
+	want := []byte("not really a video, but bytes must survive untouched")
+	if err := os.WriteFile(src, want, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := Passthrough(src, filepath.Join(dir, "out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Ext(out) != ".mov" {
+		t.Errorf("extension changed: %s", out)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Errorf("output differs from input")
 	}
 }

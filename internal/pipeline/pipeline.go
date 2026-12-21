@@ -400,6 +400,24 @@ func Process(opts Options) (string, error) {
 	return finalOut, nil
 }
 
+// Passthrough is the "no edit" path: it copies input verbatim (byte for
+// byte, no re-encode, no denoise, no silence cut) into outputDir under the
+// same "<base>-polished.mp4"-style name Process uses, so a cell can carry an
+// unmodified 1:1 copy of the source forward (e.g. to an upload cell).
+// The extension is kept as-is since nothing is remuxed.
+func Passthrough(input, outputDir string) (string, error) {
+	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+		return "", fmt.Errorf("creating output dir: %w", err)
+	}
+	ext := filepath.Ext(input)
+	base := strings.TrimSuffix(filepath.Base(input), ext)
+	out := filepath.Join(outputDir, base+"-original"+ext)
+	if err := copyFile(input, out); err != nil {
+		return "", fmt.Errorf("copying original to output dir: %w", err)
+	}
+	return out, nil
+}
+
 // exists reports whether path is a usable cached artifact: present and
 // non-empty. A 0-byte file (e.g. left behind by an ffmpeg run that opened
 // its output but failed before writing any frames) must not be mistaken

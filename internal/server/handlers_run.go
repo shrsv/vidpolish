@@ -413,34 +413,43 @@ func (s *Server) runEditCell(cell *store.Cell) error {
 	// rather than only learning the total count as each stage happens.
 	needsResize := params.Width > 0 || params.Height > 0 || params.BitrateKbps > 0
 	pipelineSteps := pipeline.StageLabels(!params.SkipDenoise, params.SkipSilence, params.Speed, needsResize)
+	if params.Passthrough {
+		pipelineSteps = []string{"Copying original (no edit)"}
+	}
 	steps := append(append([]string{}, pipelineSteps...), "Generating poster", "Generating preview")
 	posterStep, previewStep := len(pipelineSteps), len(pipelineSteps)+1
 
 	pr := s.newStepProgressReporter(cell.ID, steps)
 	pr.report(0, 0) // show the full stepper immediately, before any work starts
 
-	out, err := pipeline.Process(pipeline.Options{
-		Input:         *source.OutputPath,
-		OutputDir:     outDir,
-		Margin:        params.Margin,
-		Speed:         params.Speed,
-		Width:         params.Width,
-		Height:        params.Height,
-		BitrateKbps:   params.BitrateKbps,
-		Denoise:       !params.SkipDenoise,
-		SkipSilence:   params.SkipSilence,
-		Encoder:       encoder,
-		MaxThreads:    maxThreads,
-		MaxCacheBytes: int64(maxCacheGB) << 30,
-		// A stderr-only logger, not s.log(cell.ID): with OnProgress wired
-		// up, per-tick progress already goes out as structured JSON below
-		// - the pipeline's other, occasional plain-text lines (a cache
-		// hit, the final "done" line) publishing on that same per-cell
-		// status/SSE channel would otherwise still briefly overwrite the
-		// stepper with plain text each time one fires.
-		Log:        stderrLog("edit cell " + cell.ID),
-		OnProgress: func(stepIndex int, stepPct float64) { pr.report(stepIndex, stepPct) },
-	})
+	var out string
+	if params.Passthrough {
+		out, err = pipeline.Passthrough(*source.OutputPath, outDir)
+		pr.report(0, 100)
+	} else {
+		out, err = pipeline.Process(pipeline.Options{
+			Input:         *source.OutputPath,
+			OutputDir:     outDir,
+			Margin:        params.Margin,
+			Speed:         params.Speed,
+			Width:         params.Width,
+			Height:        params.Height,
+			BitrateKbps:   params.BitrateKbps,
+			Denoise:       !params.SkipDenoise,
+			SkipSilence:   params.SkipSilence,
+			Encoder:       encoder,
+			MaxThreads:    maxThreads,
+			MaxCacheBytes: int64(maxCacheGB) << 30,
+			// A stderr-only logger, not s.log(cell.ID): with OnProgress wired
+			// up, per-tick progress already goes out as structured JSON below
+			// - the pipeline's other, occasional plain-text lines (a cache
+			// hit, the final "done" line) publishing on that same per-cell
+			// status/SSE channel would otherwise still briefly overwrite the
+			// stepper with plain text each time one fires.
+			Log:        stderrLog("edit cell " + cell.ID),
+			OnProgress: func(stepIndex int, stepPct float64) { pr.report(stepIndex, stepPct) },
+		})
+	}
 	if err != nil {
 		return err
 	}
