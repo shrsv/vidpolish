@@ -167,6 +167,15 @@ func (s *Server) addProjectTools(srv *mcp.Server) {
 			}
 		}
 		params := string(args.Params)
+		if args.Kind == store.KindEdit && (params == "" || params == "null" || params == "{}") {
+			src := ""
+			if parent.OutputPath != nil {
+				src = *parent.OutputPath
+			}
+			if dp, ok := server.DefaultEditParamsJSON(s.db, src); ok {
+				params = dp
+			}
+		}
 		if params == "" {
 			params = "{}"
 		}

@@ -16,6 +16,7 @@ type Profile struct {
 	ID         string
 	Name       string
 	ParamsJSON string
+	IsDefault  bool // at most one profile is the default for new edit cells
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
@@ -39,7 +40,7 @@ func (db *DB) CreateProfile(name, paramsJSON string) (*Profile, error) {
 
 // ListProfiles returns all profiles, alphabetically by name.
 func (db *DB) ListProfiles() ([]*Profile, error) {
-	rows, err := db.sql.Query(`SELECT id, name, params_json, created_at, updated_at FROM profiles ORDER BY name ASC`)
+	rows, err := db.sql.Query(`SELECT id, name, params_json, is_default, created_at, updated_at FROM profiles ORDER BY name ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("listing profiles: %w", err)
 	}
@@ -58,7 +59,7 @@ func (db *DB) ListProfiles() ([]*Profile, error) {
 
 // GetProfile returns one profile by id.
 func (db *DB) GetProfile(id string) (*Profile, error) {
-	row := db.sql.QueryRow(`SELECT id, name, params_json, created_at, updated_at FROM profiles WHERE id = ?`, id)
+	row := db.sql.QueryRow(`SELECT id, name, params_json, is_default, created_at, updated_at FROM profiles WHERE id = ?`, id)
 	p, err := scanProfile(row)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("profile %s not found", id)
@@ -71,7 +72,7 @@ func (db *DB) GetProfile(id string) (*Profile, error) {
 
 // GetProfileByName returns one profile by its (case-sensitive) name.
 func (db *DB) GetProfileByName(name string) (*Profile, error) {
-	row := db.sql.QueryRow(`SELECT id, name, params_json, created_at, updated_at FROM profiles WHERE name = ?`, name)
+	row := db.sql.QueryRow(`SELECT id, name, params_json, is_default, created_at, updated_at FROM profiles WHERE name = ?`, name)
 	p, err := scanProfile(row)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("profile %q not found", name)
@@ -108,10 +109,11 @@ func (db *DB) DeleteProfile(id string) error {
 
 func scanProfile(row scannable) (*Profile, error) {
 	var p Profile
-	var created, updated int64
-	if err := row.Scan(&p.ID, &p.Name, &p.ParamsJSON, &created, &updated); err != nil {
+	var created, updated, isDef int64
+	if err := row.Scan(&p.ID, &p.Name, &p.ParamsJSON, &isDef, &created, &updated); err != nil {
 		return nil, err
 	}
+	p.IsDefault = isDef != 0
 	p.CreatedAt = time.Unix(created, 0)
 	p.UpdatedAt = time.Unix(updated, 0)
 	return &p, nil
@@ -119,4 +121,41 @@ func scanProfile(row scannable) (*Profile, error) {
 
 func isUniqueConstraintErr(err error) bool {
 	return strings.Contains(err.Error(), "UNIQUE constraint failed")
+}
+
+// SetDefaultProfile makes the profile with this id the default for new edit
+// cells (clearing any previous default). An empty id just clears the
+// default.
+func (db *DB) SetDefaultProfile(id string) error {
+	tx, err := db.sql.Begin()
+	if err != nil {
+		return fmt.Errorf("setting default profile: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE profiles SET is_default = 0 WHERE is_default != 0`); err != nil {
+		return fmt.Errorf("clearing default profile: %w", err)
+	}
+	if id != "" {
+		res, err := tx.Exec(`UPDATE profiles SET is_default = 1 WHERE id = ?`, id)
+		if err != nil {
+			return fmt.Errorf("setting default profile: %w", err)
+		}
+		if err := checkAffected(res, "profile", id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// GetDefaultProfile returns the default profile, or (nil, nil) if none is set.
+func (db *DB) GetDefaultProfile() (*Profile, error) {
+	row := db.sql.QueryRow(`SELECT id, name, params_json, is_default, created_at, updated_at FROM profiles WHERE is_default != 0 LIMIT 1`)
+	p, err := scanProfile(row)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("getting default profile: %w", err)
+	}
+	return p, nil
 }

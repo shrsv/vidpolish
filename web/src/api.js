@@ -27,6 +27,8 @@ export const api = {
 
   listProfiles: () => request('GET', '/api/profiles'),
   saveProfile: (name, cellId) => request('POST', '/api/profiles', { name, cellId }),
+  createProfile: (name, params) => request('POST', '/api/profiles', { name, params }),
+  setDefaultProfile: (id, isDefault) => request('PATCH', `/api/profiles/${id}`, { isDefault }),
   updateProfile: (id, body) => request('PATCH', `/api/profiles/${id}`, body),
   deleteProfile: (id) => request('DELETE', `/api/profiles/${id}`),
   applyProfile: (cellId, profileId) => request('POST', `/api/cells/${cellId}/apply-profile`, { profileId }),

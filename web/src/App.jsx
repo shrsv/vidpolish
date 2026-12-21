@@ -1,7 +1,8 @@
-import { Film, Settings, Wrench, Database } from 'lucide-preact';
+import { Film, Settings, Wrench, Database, SlidersHorizontal } from 'lucide-preact';
 import { ProjectList } from './components/ProjectList.jsx';
 import { ProjectView } from './components/ProjectView.jsx';
 import { ConfigPanel } from './components/ConfigPanel.jsx';
+import { ProfilesPanel } from './components/ProfilesPanel.jsx';
 import { ToolsPanel } from './components/ToolsPanel.jsx';
 import { CachePanel } from './components/CachePanel.jsx';
 import { useHashRoute, navigate, paths, useDocumentTitle } from './router.js';
@@ -9,6 +10,7 @@ import { useHashRoute, navigate, paths, useDocumentTitle } from './router.js';
 const TABS = [
   { id: 'projects', label: 'Projects', icon: Film, path: paths.home() },
   { id: 'config', label: 'Config', icon: Settings, path: paths.config() },
+  { id: 'profiles', label: 'Profiles', icon: SlidersHorizontal, path: paths.profiles() },
   { id: 'tools', label: 'Tools', icon: Wrench, path: paths.tools() },
   { id: 'cache', label: 'Cache', icon: Database, path: paths.cache() },
 ];
@@ -19,6 +21,7 @@ const TABS = [
 const PAGE_TITLES = {
   projects: 'Projects',
   config: 'Config',
+  profiles: 'Profiles',
   tools: 'Tools',
   cache: 'Cache',
 };
@@ -63,6 +66,7 @@ export function App() {
           <ProjectView projectId={route.projectId} initialCellSeq={route.cellSeq} />
         )}
         {route.page === 'config' && <ConfigPanel section={route.section} />}
+        {route.page === 'profiles' && <ProfilesPanel />}
         {route.page === 'tools' && <ToolsPanel />}
         {route.page === 'cache' && <CachePanel />}
       </main>

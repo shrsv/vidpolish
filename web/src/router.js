@@ -9,7 +9,7 @@ import { useEffect, useState } from 'preact/hooks';
 //   #/projects/:id                     -> { page: 'project', projectId }
 //   #/projects/:id/cells/:seq          -> { page: 'project', projectId, cellSeq }
 //   #/config[/:section]                -> { page: 'config', section? } — section deep-links to one settings block
-//   #/tools | #/cache                  -> { page: 'tools' | 'cache' }
+//   #/profiles | #/tools | #/cache                  -> { page: 'tools' | 'cache' }
 
 function parseHash(hash) {
   const path = hash.replace(/^#/, '') || '/';
@@ -27,6 +27,7 @@ function parseHash(hash) {
     if (parts[1]) route.section = parts[1];
     return route;
   }
+  if (parts[0] === 'profiles') return { page: 'profiles' };
   if (parts[0] === 'tools') return { page: 'tools' };
   if (parts[0] === 'cache') return { page: 'cache' };
   return { page: 'projects' };
@@ -66,6 +67,7 @@ export const paths = {
   project: (id) => `#/projects/${id}`,
   cell: (projectId, seq) => `#/projects/${projectId}/cells/${seq}`,
   config: (section) => (section ? `#/config/${section}` : '#/config'),
+  profiles: () => '#/profiles',
   tools: () => '#/tools',
   cache: () => '#/cache',
 };

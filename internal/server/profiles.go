@@ -1,6 +1,53 @@
 package server
 
-import "math"
+import (
+	"encoding/json"
+	"math"
+
+	"vidpolish/internal/binmgr"
+	"vidpolish/internal/pipeline"
+	"vidpolish/internal/store"
+)
+
+// ProbeResolution returns a video file's width/height, or 0,0 if unknown.
+func ProbeResolution(path string) (int, int) {
+	if path == "" {
+		return 0, 0
+	}
+	ffprobePath, err := binmgr.Resolve(binmgr.FFprobe)
+	if err != nil {
+		return 0, 0
+	}
+	info, err := pipeline.ProbeVideoInfo(ffprobePath, path)
+	if err != nil {
+		return 0, 0
+	}
+	return info.Width, info.Height
+}
+
+// DefaultEditParamsJSON returns the default profile resolved against the
+// given source video's resolution, as an edit-cell params_json string.
+// ok is false if no default profile is set (or it can't be parsed), in
+// which case callers keep their own fallback.
+func DefaultEditParamsJSON(db *store.DB, sourcePath string) (string, bool) {
+	p, err := db.GetDefaultProfile()
+	if err != nil || p == nil {
+		return "", false
+	}
+	var pp ProfileParams
+	if err := json.Unmarshal([]byte(p.ParamsJSON), &pp); err != nil {
+		return "", false
+	}
+	w, h := 0, 0
+	if pp.ScalePct > 0 && pp.ScalePct < 100 {
+		w, h = ProbeResolution(sourcePath)
+	}
+	b, err := json.Marshal(ResolveProfile(pp, w, h))
+	if err != nil {
+		return "", false
+	}
+	return string(b), true
+}
 
 // ResolveProfile converts a ProfileParams template into concrete EditParams
 // by resolving ScalePct against a source video's actual resolution.

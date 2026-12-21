@@ -69,3 +69,37 @@ func TestGetProfileMissingErrors(t *testing.T) {
 		t.Fatal("expected error for missing profile by name")
 	}
 }
+
+func TestDefaultProfile(t *testing.T) {
+	db := openTestDB(t)
+	if p, err := db.GetDefaultProfile(); err != nil || p != nil {
+		t.Fatalf("no default expected, got %+v, %v", p, err)
+	}
+	a, _ := db.CreateProfile("a", "{}")
+	b, _ := db.CreateProfile("b", "{}")
+	if err := db.SetDefaultProfile(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetDefaultProfile(b.ID); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := db.GetDefaultProfile()
+	if p == nil || p.ID != b.ID {
+		t.Fatalf("default = %+v, want b", p)
+	}
+	if got, _ := db.GetProfile(a.ID); got.IsDefault {
+		t.Fatal("a should no longer be default")
+	}
+	if err := db.SetDefaultProfile("missing"); err == nil {
+		t.Fatal("expected error for missing profile")
+	}
+	if p, _ := db.GetDefaultProfile(); p == nil || p.ID != b.ID {
+		t.Fatal("failed set must not clear the existing default")
+	}
+	if err := db.SetDefaultProfile(""); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := db.GetDefaultProfile(); p != nil {
+		t.Fatal("default should be cleared")
+	}
+}

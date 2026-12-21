@@ -18,12 +18,13 @@ type profileResponse struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Params    any    `json:"params"`
+	IsDefault bool   `json:"isDefault"`
 	CreatedAt int64  `json:"createdAt"`
 	UpdatedAt int64  `json:"updatedAt"`
 }
 
 func profileToResponse(p *store.Profile) *profileResponse {
-	r := &profileResponse{ID: p.ID, Name: p.Name, CreatedAt: p.CreatedAt.Unix(), UpdatedAt: p.UpdatedAt.Unix()}
+	r := &profileResponse{ID: p.ID, Name: p.Name, IsDefault: p.IsDefault, CreatedAt: p.CreatedAt.Unix(), UpdatedAt: p.UpdatedAt.Unix()}
 	var params any
 	if err := json.Unmarshal([]byte(p.ParamsJSON), &params); err == nil {
 		r.Params = params
@@ -156,6 +157,19 @@ func (s *Server) addProfileTools(srv *mcp.Server) {
 			return toolError(err)
 		}
 		return nil, cellToResponse(c), nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "vidpolish_set_default_profile",
+		Description: "Make a saved profile the default used for new edit cells and for 'vidpolish process' " +
+			"without edit flags. Pass an empty profileId to clear the default.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {
+		ProfileID string `json:"profileId,omitempty"`
+	}) (*mcp.CallToolResult, any, error) {
+		if err := s.db.SetDefaultProfile(args.ProfileID); err != nil {
+			return toolError(err)
+		}
+		return nil, map[string]bool{"ok": true}, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{

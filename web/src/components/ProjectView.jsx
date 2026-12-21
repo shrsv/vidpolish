@@ -59,6 +59,14 @@ export function ProjectView({ projectId, initialCellSeq }) {
   const addEdit = async () => {
     const prevEdit = editCells[editCells.length - 1];
     const prevParams = prevEdit?.params || {};
+    // A default profile (managed on the Profiles tab) takes priority: omit
+    // params and the server fills them in from it.
+    const hasDefault = (await api.listProfiles().catch(() => [])).some((p) => p.isDefault);
+    if (hasDefault) {
+      await api.createCell(projectId, { kind: 'edit', parentCellId: source.id });
+      refresh();
+      return;
+    }
     await api.createCell(projectId, {
       kind: 'edit',
       parentCellId: source.id,

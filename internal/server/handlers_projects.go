@@ -202,6 +202,16 @@ func (s *Server) handleCreateCell(w http.ResponseWriter, r *http.Request) {
 	}
 
 	params := string(req.Params)
+	if req.Kind == store.KindEdit && (params == "" || params == "null" || params == "{}") {
+		// No explicit params: start from the default profile, if one is set.
+		src := ""
+		if parent.OutputPath != nil {
+			src = *parent.OutputPath
+		}
+		if dp, ok := DefaultEditParamsJSON(s.db, src); ok {
+			params = dp
+		}
+	}
 	if params == "" {
 		params = "{}"
 	}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -96,6 +97,13 @@ func OpenAt(path string) (*DB, error) {
 	if _, err := sqlDB.Exec(schema); err != nil {
 		sqlDB.Close()
 		return nil, fmt.Errorf("applying schema: %w", err)
+	}
+	// Additive migration for databases created before profiles had a
+	// default flag; the error for "column already exists" is expected.
+	if _, err := sqlDB.Exec(`ALTER TABLE profiles ADD COLUMN is_default INTEGER NOT NULL DEFAULT 0`); err != nil &&
+		!strings.Contains(err.Error(), "duplicate column") {
+		sqlDB.Close()
+		return nil, fmt.Errorf("migrating profiles: %w", err)
 	}
 	return &DB{sql: sqlDB}, nil
 }

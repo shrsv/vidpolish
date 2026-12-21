@@ -14,12 +14,13 @@ type profileResponse struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Params    any    `json:"params"`
+	IsDefault bool   `json:"isDefault"`
 	CreatedAt int64  `json:"createdAt"`
 	UpdatedAt int64  `json:"updatedAt"`
 }
 
 func profileToResponse(p *store.Profile) *profileResponse {
-	r := &profileResponse{ID: p.ID, Name: p.Name, CreatedAt: p.CreatedAt.Unix(), UpdatedAt: p.UpdatedAt.Unix()}
+	r := &profileResponse{ID: p.ID, Name: p.Name, IsDefault: p.IsDefault, CreatedAt: p.CreatedAt.Unix(), UpdatedAt: p.UpdatedAt.Unix()}
 	var params any
 	if err := json.Unmarshal([]byte(p.ParamsJSON), &params); err == nil {
 		r.Params = params
@@ -67,8 +68,9 @@ func (s *Server) handleListProfiles(w http.ResponseWriter, r *http.Request) {
 // of its source resolution.
 func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name   string `json:"name"`
-		CellID string `json:"cellId"`
+		Name   string          `json:"name"`
+		CellID string          `json:"cellId"`
+		Params json.RawMessage `json:"params"` // alternative to cellId: a ProfileParams object
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -76,6 +78,23 @@ func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Name == "" {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("name is required"))
+		return
+	}
+	if req.CellID == "" {
+		var pp ProfileParams
+		if len(req.Params) == 0 {
+			pp = ProfileParams{Margin: "0.2s", Speed: 1, SkipDenoise: true}
+		} else if err := json.Unmarshal(req.Params, &pp); err != nil {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("invalid params: %w", err))
+			return
+		}
+		paramsJSON, _ := json.Marshal(pp)
+		p, err := s.db.CreateProfile(req.Name, string(paramsJSON))
+		if err != nil {
+			writeError(w, http.StatusConflict, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, profileToResponse(p))
 		return
 	}
 	cell, err := s.db.GetCell(req.CellID)
@@ -118,8 +137,9 @@ func (s *Server) handlePatchProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Name   *string         `json:"name"`
-		Params json.RawMessage `json:"params"`
+		Name      *string         `json:"name"`
+		Params    json.RawMessage `json:"params"`
+		IsDefault *bool           `json:"isDefault"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -136,6 +156,20 @@ func (s *Server) handlePatchProfile(w http.ResponseWriter, r *http.Request) {
 	if err := s.db.UpdateProfile(id, name, paramsJSON); err != nil {
 		writeError(w, http.StatusConflict, err)
 		return
+	}
+	if req.IsDefault != nil {
+		setID := ""
+		if *req.IsDefault {
+			setID = id
+		} else if !p.IsDefault {
+			setID = "-" // not the default: leave the current default untouched
+		}
+		if setID != "-" {
+			if err := s.db.SetDefaultProfile(setID); err != nil {
+				writeError(w, http.StatusInternalServerError, err)
+				return
+			}
+		}
 	}
 	updated, err := s.db.GetProfile(id)
 	if err != nil {

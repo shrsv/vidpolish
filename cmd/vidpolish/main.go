@@ -196,9 +196,26 @@ func runProcess(args []string) {
 		NoCache:     *noCache,
 	}
 
+	explicit := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	// With no --profile and no edit flags given, fall back to the default
+	// profile (if one is set; manage it with `vidpolish profile default`).
+	if *profileName == "" {
+		anyEdit := false
+		for _, n := range []string{"margin", "speed", "width", "height", "bitrate", "keep-silence", "denoise"} {
+			anyEdit = anyEdit || explicit[n]
+		}
+		if !anyEdit {
+			if db, err := store.Open(); err == nil {
+				if dp, _ := db.GetDefaultProfile(); dp != nil {
+					*profileName = dp.Name
+					fmt.Println("==> using default profile:", dp.Name)
+				}
+				db.Close()
+			}
+		}
+	}
 	if *profileName != "" {
-		explicit := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
 		if explicit["margin"] || explicit["speed"] || explicit["width"] || explicit["height"] || explicit["bitrate"] {
 			fmt.Fprintln(os.Stderr, "error: --profile is mutually exclusive with --margin/--speed/--width/--height/--bitrate")
 			os.Exit(1)
@@ -285,7 +302,7 @@ func resolveProfileFor(name, inputPath string) (server.EditParams, error) {
 
 func runProfile(args []string) {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: vidpolish profile list | save <name> [flags] | delete <name>")
+		fmt.Fprintln(os.Stderr, "usage: vidpolish profile list | save <name> [flags] | default <name>|--clear | delete <name>")
 		os.Exit(1)
 	}
 
@@ -310,8 +327,12 @@ func runProfile(args []string) {
 		for _, p := range profiles {
 			var pp server.ProfileParams
 			json.Unmarshal([]byte(p.ParamsJSON), &pp)
-			fmt.Printf("%-20s margin=%s speed=%g scalePct=%g bitrateKbps=%d lockAspect=%v skipDenoise=%v skipSilence=%v\n",
-				p.Name, pp.Margin, pp.Speed, pp.ScalePct, pp.BitrateKbps, pp.LockAspect, pp.SkipDenoise, pp.SkipSilence)
+			star := " "
+			if p.IsDefault {
+				star = "*"
+			}
+			fmt.Printf("%s%-20s margin=%s speed=%g scalePct=%g bitrateKbps=%d lockAspect=%v skipDenoise=%v skipSilence=%v\n",
+				star, p.Name, pp.Margin, pp.Speed, pp.ScalePct, pp.BitrateKbps, pp.LockAspect, pp.SkipDenoise, pp.SkipSilence)
 		}
 
 	case "save":
@@ -348,6 +369,29 @@ func runProfile(args []string) {
 		}
 		fmt.Println("saved profile", fs.Arg(0))
 
+	case "default":
+		if len(args) == 2 && args[1] == "--clear" {
+			if err := db.SetDefaultProfile(""); err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				os.Exit(1)
+			}
+			fmt.Println("cleared default profile")
+			return
+		}
+		if len(args) != 2 {
+			fmt.Fprintln(os.Stderr, "usage: vidpolish profile default <name> | --clear")
+			os.Exit(1)
+		}
+		p, err := db.GetProfileByName(args[1])
+		if err == nil {
+			err = db.SetDefaultProfile(p.ID)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			os.Exit(1)
+		}
+		fmt.Println("default profile is now", args[1])
+
 	case "delete":
 		if len(args) != 2 {
 			fmt.Fprintln(os.Stderr, "usage: vidpolish profile delete <name>")
@@ -365,7 +409,7 @@ func runProfile(args []string) {
 		fmt.Println("deleted profile", args[1])
 
 	default:
-		fmt.Fprintln(os.Stderr, "usage: vidpolish profile list | save <name> [flags] | delete <name>")
+		fmt.Fprintln(os.Stderr, "usage: vidpolish profile list | save <name> [flags] | default <name>|--clear | delete <name>")
 		os.Exit(1)
 	}
 }
