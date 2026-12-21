@@ -16,3 +16,4 @@
 /cmd/vidpolish-gui/build/windows/info.json
 /cmd/vidpolish-gui/build/windows/installer/wails_tools.nsh
 /cmd/vidpolish-gui/build/windows/installer/tmp/
+examples/
