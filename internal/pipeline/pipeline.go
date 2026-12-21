@@ -41,6 +41,12 @@ type Options struct {
 	// audio instead of the denoised copy.
 	Denoise bool
 
+	// SkipSilence leaves silent stretches in place instead of cutting them
+	// (zero value = cut, the long-standing behavior). Speed, if not 1.0,
+	// then applies to the whole video; with Speed == 1.0 as well, the
+	// auto-editor stage is skipped entirely.
+	SkipSilence bool
+
 	NoCache bool // if true, ignore existing cache entries and recompute everything
 
 	// Encoder, if set (an internal/pipeline hwEncoders key, e.g.
@@ -81,8 +87,8 @@ type Options struct {
 // step list upfront (before the run starts) for a progress UI. Mirrors
 // stageBoundsFor's own stage plan exactly (same function it's built
 // from), so the two can never drift apart.
-func StageLabels(denoise, needsResize bool) []string {
-	bounds := stageBoundsFor(denoise, needsResize)
+func StageLabels(denoise, skipSilence bool, speed float64, needsResize bool) []string {
+	bounds := stageBoundsFor(denoise, editStageLabel(skipSilence, speed), needsResize)
 	labels := make([]string, len(bounds))
 	for i, b := range bounds {
 		labels[i] = b.label
@@ -91,6 +97,19 @@ func StageLabels(denoise, needsResize bool) []string {
 }
 
 const editMethod = "audio"
+
+// editStageLabel returns the label of the auto-editor stage for these
+// settings, or "" when that stage is not needed at all (silence kept and
+// speed unchanged).
+func editStageLabel(skipSilence bool, speed float64) string {
+	switch {
+	case !skipSilence:
+		return "cutting silence with auto-editor"
+	case speed != 0 && speed != 1.0:
+		return "changing speed with auto-editor"
+	}
+	return ""
+}
 
 func (o Options) logf(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
@@ -133,21 +152,26 @@ type stageBound struct {
 // stage entirely when it's disabled (and giving auto-editor the reclaimed
 // share), plus a trailing "resizing" stage (shrinking auto-editor's share
 // to make room) when a resize/bitrate pass is actually needed.
-func stageBoundsFor(denoise, needsResize bool) []stageBound {
+func stageBoundsFor(denoise bool, editLabel string, needsResize bool) []stageBound {
 	var bounds []stageBound
 	if denoise {
 		bounds = []stageBound{
 			{0.00, 0.08, "splitting video and audio"},
 			{0.08, 0.75, "denoising audio"},
 			{0.75, 0.82, "remuxing audio with video"},
-			{0.82, 1.00, "cutting silence with auto-editor"},
+			{0.82, 1.00, editLabel},
 		}
 	} else {
 		bounds = []stageBound{
 			{0.00, 0.20, "splitting video and audio"},
 			{0.20, 0.35, "remuxing audio with video"},
-			{0.35, 1.00, "cutting silence with auto-editor"},
+			{0.35, 1.00, editLabel},
 		}
+	}
+	if editLabel == "" {
+		// No auto-editor stage: the remux stage absorbs its share.
+		bounds = bounds[:len(bounds)-1]
+		bounds[len(bounds)-1].end = 1.00
 	}
 	if !needsResize {
 		return bounds
@@ -238,7 +262,8 @@ func Process(opts Options) (string, error) {
 	// parallel variants proceed concurrently once the shared stage is
 	// ready.
 	needsResize := opts.Width > 0 || opts.Height > 0 || opts.BitrateKbps > 0
-	bounds := stageBoundsFor(opts.Denoise, needsResize)
+	editLabel := editStageLabel(opts.SkipSilence, opts.Speed)
+	bounds := stageBoundsFor(opts.Denoise, editLabel, needsResize)
 	stage := 0
 
 	unlock := cache.Lock(fp)
@@ -312,19 +337,27 @@ func Process(opts Options) (string, error) {
 	if !opts.Denoise {
 		editedKeyParts = append(editedKeyParts, "denoise=off")
 	}
+	if opts.SkipSilence {
+		editedKeyParts = append(editedKeyParts, "silence=keep")
+	}
 	editedKey := cache.ParamsKey(editedKeyParts...)
 	edited := filepath.Join(dir, "edited-"+editedKey+".mp4")
 
-	if opts.NoCache || !exists(edited) {
-		r := opts.newStageReporter(start, bounds, stage)
-		r.report(0)
-		if err := autoEdit(autoEditorPath, remuxed, edited, opts.Margin, opts.Speed, r.report); err != nil {
-			return "", err
-		}
+	if editLabel == "" {
+		// Nothing to cut and no speed change: the remuxed file is the result.
+		edited = remuxed
 	} else {
-		opts.logf("==> using cached auto-edit result")
+		if opts.NoCache || !exists(edited) {
+			r := opts.newStageReporter(start, bounds, stage)
+			r.report(0)
+			if err := autoEdit(autoEditorPath, remuxed, edited, opts.Margin, opts.Speed, opts.SkipSilence, r.report); err != nil {
+				return "", err
+			}
+		} else {
+			opts.logf("==> using cached auto-edit result")
+		}
+		stage++
 	}
-	stage++
 
 	// Resizing/re-encoding is a separate, optional pass kept out of
 	// auto-editor's own output so leaving Width/Height/BitrateKbps unset

@@ -65,6 +65,8 @@ export function ProjectView({ projectId, initialCellSeq }) {
       params: {
         margin: prevParams.margin ?? '0.2s',
         speed: prevParams.speed ?? 1.0,
+        skipDenoise: prevParams.skipDenoise ?? true, // denoise is opt-in
+        ...(prevParams.skipSilence != null ? { skipSilence: prevParams.skipSilence } : {}),
         ...(prevParams.width != null ? { width: prevParams.width } : {}),
         ...(prevParams.height != null ? { height: prevParams.height } : {}),
         ...(prevParams.bitrateKbps != null ? { bitrateKbps: prevParams.bitrateKbps } : {}),

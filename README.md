@@ -331,7 +331,7 @@ almost any system package manager already.
 
 ## Usage
 
-The basic case: denoise and trim silence, with default settings.
+The basic case: trim silence with default settings (denoise is opt-in via `--denoise`; `--keep-silence` keeps all footage, e.g. for speed-only edits).
 
 ```sh
 ./vidpolish process path/to/recording.mp4

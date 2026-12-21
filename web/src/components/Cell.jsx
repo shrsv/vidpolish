@@ -562,6 +562,7 @@ function summarizeProfile(p = {}) {
   if (p.margin) parts.push(`margin ${p.margin}`);
   if (p.bitrateKbps) parts.push(`${p.bitrateKbps}kbps`);
   if (p.skipDenoise) parts.push('no denoise');
+  if (p.skipSilence) parts.push('keep silence');
   return parts.join(' · ');
 }
 
@@ -603,6 +604,7 @@ function ApplyProfilePopover({ cell, onChanged, onBack, onDone }) {
           bitrateKbps: Number(draft.bitrateKbps) || 0,
           lockAspect: !!draft.lockAspect,
           skipDenoise: !!draft.skipDenoise,
+          skipSilence: !!draft.skipSilence,
         },
       })
       .then((updated) => {
@@ -702,6 +704,15 @@ function ApplyProfilePopover({ cell, onChanged, onBack, onDone }) {
                   />
                   Skip denoise
                 </label>
+                <label class="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    class="accent-cyan-500"
+                    checked={!!draft.skipSilence}
+                    onChange={(e) => setDraft({ ...draft, skipSilence: e.currentTarget.checked })}
+                  />
+                  Keep silence
+                </label>
               </div>
               <div class="flex items-center gap-1.5 pt-0.5">
                 <button type="button" class="btn-primary flex-1 justify-center py-1" onClick={saveEdit}>
@@ -755,6 +766,7 @@ function EditParamsForm({ cell, onChanged }) {
   const [bitrate, setBitrate] = useState(p.bitrateKbps ? String(p.bitrateKbps) : '');
   const [lockAspect, setLockAspect] = useState(p.lockAspect !== false);
   const [denoise, setDenoise] = useState(!p.skipDenoise);
+  const [cutSilence, setCutSilence] = useState(!p.skipSilence);
   const [info, setInfo] = useState(null);
   const [showMarginHelp, setShowMarginHelp] = useState(false);
   const disabled = cell.status !== 'idle';
@@ -780,6 +792,7 @@ function EditParamsForm({ cell, onChanged }) {
           bitrateKbps: Number(bitrate) || 0,
           lockAspect,
           skipDenoise: !denoise,
+          skipSilence: !cutSilence,
           ...overrides,
         },
       })
@@ -789,6 +802,12 @@ function EditParamsForm({ cell, onChanged }) {
     const next = !denoise;
     setDenoise(next);
     save({ skipDenoise: !next });
+  };
+
+  const toggleCutSilence = () => {
+    const next = !cutSilence;
+    setCutSilence(next);
+    save({ skipSilence: !next });
   };
 
   const onWidthChange = (v) => {
@@ -838,6 +857,24 @@ function EditParamsForm({ cell, onChanged }) {
     <div class="space-y-4">
       <div class="form-section">
         <h4 class="form-section-title"><Scissors size={12} /> Trim &amp; speed</h4>
+        <label class="flex items-start justify-between gap-3 mb-3">
+          <span>
+            <span class="block text-sm text-slate-200">Cut silence</span>
+            <span class="block text-xs text-slate-500 mt-0.5">
+              Remove silent stretches. Turn off to keep the full video, e.g. to only change speed.
+            </span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={cutSilence}
+            disabled={disabled}
+            onClick={toggleCutSilence}
+            class="switch mt-0.5"
+          >
+            <span class="switch-thumb" />
+          </button>
+        </label>
         <div class="flex gap-4">
           <div class="flex-1">
             <label class="label flex items-center gap-1">
@@ -851,7 +888,7 @@ function EditParamsForm({ cell, onChanged }) {
                 <CircleQuestionMark size={12} />
               </button>
             </label>
-            <input class="input" value={margin} disabled={disabled} onInput={(e) => setMargin(e.currentTarget.value)} onBlur={() => save()} />
+            <input class="input" value={margin} disabled={disabled || !cutSilence} onInput={(e) => setMargin(e.currentTarget.value)} onBlur={() => save()} />
             {showMarginHelp && (
               <p class="text-[11px] text-slate-500 mt-1 leading-snug">
                 How much extra time to keep on either side of detected speech before cutting, so words

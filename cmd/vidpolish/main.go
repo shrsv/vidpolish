@@ -156,6 +156,8 @@ func runProcess(args []string) {
 	height := fs.Int("height", 0, "resize output to this height in pixels (default: keep original); pair with --width or omit it to preserve aspect ratio")
 	bitrate := fs.Int("bitrate", 0, "target video bitrate in kbps (default: keep original quality, no re-encode for bitrate)")
 	profileName := fs.String("profile", "", "apply a saved edit profile (see 'vidpolish profile list'); mutually exclusive with --margin/--speed/--width/--height/--bitrate")
+	keepSilence := fs.Bool("keep-silence", false, "don't cut silence; --speed then applies to the whole video")
+	denoise := fs.Bool("denoise", false, "denoise the audio with DeepFilterNet before editing (off by default; slow)")
 	noCache := fs.Bool("no-cache", false, "ignore cached intermediate artifacts and recompute everything")
 	upload := fs.Bool("upload", false, "upload the polished result to YouTube after processing")
 	title := fs.String("title", "", "YouTube title if --upload is set (default: input filename)")
@@ -189,7 +191,8 @@ func runProcess(args []string) {
 		Width:       *width,
 		Height:      *height,
 		BitrateKbps: *bitrate,
-		Denoise:     true,
+		Denoise:     *denoise,
+		SkipSilence: *keepSilence,
 		NoCache:     *noCache,
 	}
 
@@ -211,6 +214,7 @@ func runProcess(args []string) {
 		opts.Height = ep.Height
 		opts.BitrateKbps = ep.BitrateKbps
 		opts.Denoise = !ep.SkipDenoise
+		opts.SkipSilence = ep.SkipSilence
 	}
 
 	// GPU acceleration and the cache size cap are config-driven (see
@@ -306,8 +310,8 @@ func runProfile(args []string) {
 		for _, p := range profiles {
 			var pp server.ProfileParams
 			json.Unmarshal([]byte(p.ParamsJSON), &pp)
-			fmt.Printf("%-20s margin=%s speed=%g scalePct=%g bitrateKbps=%d lockAspect=%v skipDenoise=%v\n",
-				p.Name, pp.Margin, pp.Speed, pp.ScalePct, pp.BitrateKbps, pp.LockAspect, pp.SkipDenoise)
+			fmt.Printf("%-20s margin=%s speed=%g scalePct=%g bitrateKbps=%d lockAspect=%v skipDenoise=%v skipSilence=%v\n",
+				p.Name, pp.Margin, pp.Speed, pp.ScalePct, pp.BitrateKbps, pp.LockAspect, pp.SkipDenoise, pp.SkipSilence)
 		}
 
 	case "save":
@@ -317,7 +321,8 @@ func runProfile(args []string) {
 		scalePct := fs.Float64("scale-pct", 0, "resize scale as a percentage of the source resolution (0 or >=100 = keep original)")
 		bitrate := fs.Int("bitrate", 0, "target video bitrate in kbps (0 = keep original)")
 		lockAspect := fs.Bool("lock-aspect", false, "remember the aspect-lock toggle as on")
-		noDenoise := fs.Bool("no-denoise", false, "skip the DeepFilterNet denoise stage")
+		denoise := fs.Bool("denoise", false, "enable the DeepFilterNet denoise stage (off by default)")
+		keepSilence := fs.Bool("keep-silence", false, "don't cut silence")
 		fs.Parse(reorderFlags(args[1:]))
 		if fs.NArg() != 1 {
 			fmt.Fprintln(os.Stderr, "usage: vidpolish profile save <name> [flags]")
@@ -329,7 +334,8 @@ func runProfile(args []string) {
 			ScalePct:    *scalePct,
 			BitrateKbps: *bitrate,
 			LockAspect:  *lockAspect,
-			SkipDenoise: *noDenoise,
+			SkipDenoise: !*denoise,
+			SkipSilence: *keepSilence,
 		}
 		paramsJSON, err := json.Marshal(pp)
 		if err != nil {
@@ -573,7 +579,8 @@ func reorderFlags(args []string) []string {
 		"-no-wait": true, "--no-wait": true,
 		"-no-thumbnail": true, "--no-thumbnail": true,
 		"-lock-aspect": true, "--lock-aspect": true,
-		"-no-denoise": true, "--no-denoise": true,
+		"-denoise": true, "--denoise": true,
+		"-keep-silence": true, "--keep-silence": true,
 	}
 	valueFlags := map[string]bool{
 		"-output-dir": true, "--output-dir": true,

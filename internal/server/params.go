@@ -20,6 +20,11 @@ type EditParams struct {
 	// existing cells' params (saved before this field existed) default to
 	// false, i.e. keep denoising on — the long-standing behavior.
 	SkipDenoise bool `json:"skipDenoise"`
+
+	// SkipSilence keeps silent stretches instead of cutting them (speed,
+	// if set, then applies to the whole video). Negative for the same
+	// back-compat reason as SkipDenoise.
+	SkipSilence bool `json:"skipSilence"`
 }
 
 // ProfileParams is the params_json shape stored in a profiles row — a
@@ -35,6 +40,7 @@ type ProfileParams struct {
 	BitrateKbps int     `json:"bitrateKbps"`
 	LockAspect  bool    `json:"lockAspect"`
 	SkipDenoise bool    `json:"skipDenoise"`
+	SkipSilence bool    `json:"skipSilence"`
 }
 
 // TextParams is the params_json shape for a 'text' cell.

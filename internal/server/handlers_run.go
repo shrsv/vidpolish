@@ -412,7 +412,7 @@ func (s *Server) runEditCell(cell *store.Cell) error {
 	// real sub-stage progress, not just one opaque "processing" step),
 	// rather than only learning the total count as each stage happens.
 	needsResize := params.Width > 0 || params.Height > 0 || params.BitrateKbps > 0
-	pipelineSteps := pipeline.StageLabels(!params.SkipDenoise, needsResize)
+	pipelineSteps := pipeline.StageLabels(!params.SkipDenoise, params.SkipSilence, params.Speed, needsResize)
 	steps := append(append([]string{}, pipelineSteps...), "Generating poster", "Generating preview")
 	posterStep, previewStep := len(pipelineSteps), len(pipelineSteps)+1
 
@@ -428,6 +428,7 @@ func (s *Server) runEditCell(cell *store.Cell) error {
 		Height:        params.Height,
 		BitrateKbps:   params.BitrateKbps,
 		Denoise:       !params.SkipDenoise,
+		SkipSilence:   params.SkipSilence,
 		Encoder:       encoder,
 		MaxThreads:    maxThreads,
 		MaxCacheBytes: int64(maxCacheGB) << 30,

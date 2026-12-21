@@ -14,6 +14,7 @@ func ResolveProfile(pp ProfileParams, sourceWidth, sourceHeight int) EditParams 
 		BitrateKbps: pp.BitrateKbps,
 		LockAspect:  pp.LockAspect,
 		SkipDenoise: pp.SkipDenoise,
+		SkipSilence: pp.SkipSilence,
 	}
 	if pp.ScalePct > 0 && pp.ScalePct < 100 && sourceWidth > 0 && sourceHeight > 0 {
 		ep.Width = int(math.Round(float64(sourceWidth) * pp.ScalePct / 100))
@@ -33,6 +34,7 @@ func DeriveProfileParams(ep EditParams, sourceWidth, sourceHeight int) ProfilePa
 		BitrateKbps: ep.BitrateKbps,
 		LockAspect:  ep.LockAspect,
 		SkipDenoise: ep.SkipDenoise,
+		SkipSilence: ep.SkipSilence,
 	}
 	if ep.Width > 0 && sourceWidth > 0 {
 		pp.ScalePct = math.Round(float64(ep.Width) / float64(sourceWidth) * 100)

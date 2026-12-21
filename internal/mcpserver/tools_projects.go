@@ -440,6 +440,7 @@ func (s *Server) runEditCell(cell *store.Cell, log func(string)) error {
 		Height:      params.Height,
 		BitrateKbps: params.BitrateKbps,
 		Denoise:     !params.SkipDenoise,
+		SkipSilence: params.SkipSilence,
 		Log:         log,
 	})
 	if err != nil {

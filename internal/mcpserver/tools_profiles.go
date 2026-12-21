@@ -77,7 +77,7 @@ func (s *Server) addProfileTools(srv *mcp.Server) {
 		Name: "vidpolish_save_profile",
 		Description: "Save a named edit profile. Either pass cellId to derive the profile from an existing edit " +
 			"cell's current params (its resize, if any, is converted to a percentage of its source resolution), " +
-			"or pass params directly as {margin, speed, scalePct, bitrateKbps, lockAspect, skipDenoise}.",
+			"or pass params directly as {margin, speed, scalePct, bitrateKbps, lockAspect, skipDenoise, skipSilence}.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args struct {
 		Name   string          `json:"name"`
 		CellID string          `json:"cellId,omitempty"`

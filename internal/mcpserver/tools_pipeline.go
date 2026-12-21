@@ -19,6 +19,9 @@ type processArgs struct {
 	Height      int `json:"height,omitempty" jsonschema:"resize output to this height in pixels; 0 keeps the original"`
 	BitrateKbps int `json:"bitrateKbps,omitempty" jsonschema:"re-encode at this bitrate in kbps; 0 keeps the original"`
 
+	Denoise     bool `json:"denoise,omitempty" jsonschema:"denoise audio with DeepFilterNet before editing; off by default (slow)"`
+	SkipSilence bool `json:"skipSilence,omitempty" jsonschema:"keep silent stretches instead of cutting them; speed then applies to the whole video"`
+
 	NoCache bool `json:"noCache,omitempty" jsonschema:"ignore any existing cache entries and recompute every stage"`
 }
 
@@ -29,7 +32,7 @@ type processResult struct {
 func (s *Server) addPipelineTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "vidpolish_process",
-		Description: "Run the full vidpolish pipeline (split audio/video, denoise with DeepFilterNet, " +
+		Description: "Run the full vidpolish pipeline (split audio/video, optionally denoise with DeepFilterNet, " +
 			"cut silence with auto-editor, and optionally resize/re-encode) on a raw recording, writing " +
 			"the polished result to outputDir (default: alongside the input) as <name>-polished.mp4. " +
 			"This can take from tens of seconds to several minutes depending on video length; progress " +
@@ -51,7 +54,8 @@ func (s *Server) addPipelineTools(srv *mcp.Server) {
 			Width:       args.Width,
 			Height:      args.Height,
 			BitrateKbps: args.BitrateKbps,
-			Denoise:     true,
+			Denoise:     args.Denoise,
+			SkipSilence: args.SkipSilence,
 			NoCache:     args.NoCache,
 			Log:         progressLogger(ctx, req),
 		})

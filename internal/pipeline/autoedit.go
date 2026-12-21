@@ -31,16 +31,20 @@ func muxVideoAudio(ffmpegPath, videoIn, audioIn, out string, duration float64, r
 // autoEdit runs auto-editor on input, cutting silence, and writes the
 // rendered result to output. margin is passed straight through as
 // auto-editor's --margin (e.g. "0.2s"); speed, if not 1.0, speeds up the
-// kept/spoken segments via --when-normal speed:N (silent segments are still
+// kept/spoken segments (or everything, if keepSilence) via --when-normal speed:N (silent segments are still
 // fully cut). auto-editor prints its own real, accurate progress
 // percentage as a carriage-return-updated line (e.g.
 // "⏳(mp4) h264+aac |███▊ | 25.4%  ETA 08:03 AM"); report (if non-nil) is
 // fed that percentage. Its own ETA is a wall-clock time, awkward to turn
 // back into a reliable countdown, so it's not used — the caller derives
 // an ETA from overall job progress instead, same as every other stage.
-func autoEdit(autoEditorPath, input, output, margin string, speed float64, report func(local float64)) error {
+func autoEdit(autoEditorPath, input, output, margin string, speed float64, keepSilence bool, report func(local float64)) error {
+	editMethod := "audio"
+	if keepSilence {
+		editMethod = "none" // keep everything; only speed (below) changes
+	}
 	args := []string{input,
-		"--edit", "audio",
+		"--edit", editMethod,
 		"--margin", margin,
 		"--export", "default",
 		"--output", output,
