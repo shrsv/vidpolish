@@ -79,3 +79,10 @@ of what changed and why, aimed at someone reading the GitHub Releases page
   per-release notes file convention (e.g. `docs/releases/vX.Y.Z.md`, kept in
   the repo and used as the `--notes-file` source) rather than writing it
   ad hoc each time — propose this to the user before introducing it.
+
+## Narrated visualization videos
+
+When asked to turn a narrated recording (audio and/or subtitles) into a video with
+new visuals, or to revise one, read `VISUALIZATION_GUIDE.md` first and follow it.
+Instructions for that particular video override the guide. Add new standing
+feedback to the guide.
