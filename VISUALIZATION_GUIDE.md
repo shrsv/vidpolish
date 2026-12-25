@@ -49,6 +49,10 @@ These are standing requirements. Instructions for a particular video override th
 ## 7. Motion
 - Animate properly, with enough energy to hold the viewer's interest.
 - The main content is the focus. Nothing else may compete with its animation.
+- No flicker. Viewers disliked it. Elements must not blink, vanish and return, or flash. Prefer keeping them
+  in place and drawing attention with a change of colour and a traced border (or similarly steady effects)
+  when the narration reaches them. Use soft cross-fades between slides.
+- Check the rendered video for blinks over its whole length, not only still frames taken after animations end.
 
 ## 8. Subtitles
 - TikTok-style, at the bottom, following the narration word by word.
